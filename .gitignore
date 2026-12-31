@@ -1,0 +1,17 @@
+# .NET build outputs
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Published Stream Deck bundles
+dist/
+*.streamDeckPlugin
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

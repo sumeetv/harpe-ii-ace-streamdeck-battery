@@ -1,0 +1,39 @@
+{
+  "Name": "ROG Harpe II Ace Battery",
+  "Description": "Displays live battery level and charging status for the ASUS ROG Harpe II Ace mouse (2.4 GHz SpeedNova 8K dongle & wired USB-C).",
+  "Author": "sumeetv",
+  "Version": "1.0.0.0",
+  "SDKVersion": 2,
+  "Category": "ROG Harpe II Ace",
+  "CategoryIcon": "imgs/category-icon",
+  "Icon": "imgs/plugin-icon",
+  "CodePathWin": "bin/HarpeBatteryPlugin.exe",
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.0"
+  },
+  "Actions": [
+    {
+      "UUID": "com.sumeetv.harpebattery.status",
+      "Name": "Mouse Battery",
+      "Tooltip": "Shows ASUS ROG Harpe II Ace battery percentage. Press key to refresh immediately.",
+      "Icon": "imgs/action-icon",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/property-inspector.html",
+      "States": [
+        {
+          "Image": "imgs/key-default",
+          "TitleAlignment": "middle",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

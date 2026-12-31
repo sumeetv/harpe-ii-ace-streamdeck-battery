@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ROG Harpe II Ace Battery Settings</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #2d2d2d;
+      --input-bg: #3d3d3d;
+      --border: #4a4a4a;
+      --text: #d8d8d8;
+      --muted: #9a9a9a;
+      --accent: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .row label {
+      flex: 0 0 118px;
+      text-align: right;
+      color: var(--muted);
+    }
+
+    .row select,
+    .row input[type="number"],
+    .row button {
+      flex: 1;
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    .row button {
+      cursor: pointer;
+      font-weight: 600;
+      background: #36454f;
+      border-color: #4f6473;
+    }
+
+    .row button:hover {
+      background: #425663;
+    }
+
+    .hint {
+      margin-left: 128px;
+      margin-top: -4px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid #3f3f3f;
+      margin: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <label for="pollInterval">Poll Interval</label>
+    <select id="pollInterval">
+      <option value="5">Every 5 minutes (Default)</option>
+      <option value="10">Every 10 minutes</option>
+      <option value="15">Every 15 minutes</option>
+      <option value="30">Every 30 minutes</option>
+    </select>
+  </div>
+  <div class="hint">
+    Also refreshes automatically on USB plug/unplug, PC wake, or key press. Pauses while PC sleeps.
+  </div>
+
+  <div class="row">
+    <label for="displayStyle">Key Style</label>
+    <select id="displayStyle">
+      <option value="ring">Circular Ring</option>
+      <option value="battery">Battery Icon</option>
+      <option value="minimal">Large Number</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <label for="lowThreshold">Low Warning (%)</label>
+    <input id="lowThreshold" type="number" min="5" max="50" step="5" value="20" />
+  </div>
+
+  <hr />
+
+  <div class="row">
+    <label>Manual Poll</label>
+    <button id="refreshBtn" type="button">Refresh Battery Now</button>
+  </div>
+  <div class="hint">
+    Diagnostics log: <code>%LOCALAPPDATA%\HarpeBatteryPlugin\plugin.log</code>
+  </div>
+
+  <script>
+    let websocket = null;
+    let uuid = null;
+    let actionUuid = "com.sumeetv.harpebattery.status";
+    let settings = {
+      pollIntervalMinutes: 5,
+      lowBatteryThreshold: 20,
+      displayStyle: "ring"
+    };
+
+    const pollSelect = document.getElementById("pollInterval");
+    const styleSelect = document.getElementById("displayStyle");
+    const lowInput = document.getElementById("lowThreshold");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    function applySettingsToUi() {
+      pollSelect.value = String(settings.pollIntervalMinutes ?? 5);
+      styleSelect.value = settings.displayStyle ?? "ring";
+      lowInput.value = String(settings.lowBatteryThreshold ?? 20);
+    }
+
+    function saveSettings() {
+      settings = {
+        pollIntervalMinutes: parseInt(pollSelect.value, 10) || 5,
+        lowBatteryThreshold: Math.min(50, Math.max(5, parseInt(lowInput.value, 10) || 20)),
+        displayStyle: styleSelect.value || "ring"
+      };
+
+      if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({
+          event: "setSettings",
+          context: uuid,
+          payload: settings
+        }));
+      }
+    }
+
+    pollSelect.addEventListener("change", saveSettings);
+    styleSelect.addEventListener("change", saveSettings);
+    lowInput.addEventListener("change", saveSettings);
+
+    refreshBtn.addEventListener("click", () => {
+      if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({
+          event: "sendToPlugin",
+          action: actionUuid,
+          context: uuid,
+          payload: { command: "refresh" }
+        }));
+      }
+    });
+
+    window.connectElgatoStreamDeckSocket = function (inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
+      uuid = inUUID;
+      try {
+        const parsedAction = JSON.parse(inActionInfo || "{}");
+        if (parsedAction.action) {
+          actionUuid = parsedAction.action;
+        }
+        if (parsedAction.payload && parsedAction.payload.settings) {
+          settings = Object.assign({}, settings, parsedAction.payload.settings);
+        }
+      } catch (_) {}
+
+      applySettingsToUi();
+
+      websocket = new WebSocket("ws://127.0.0.1:" + inPort);
+      websocket.onopen = function () {
+        websocket.send(JSON.stringify({
+          event: inRegisterEvent,
+          uuid: inUUID
+        }));
+        websocket.send(JSON.stringify({
+          event: "getSettings",
+          context: inUUID
+        }));
+      };
+
+      websocket.onmessage = function (evt) {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {
+            settings = Object.assign({}, settings, msg.payload.settings);
+            applySettingsToUi();
+          }
+        } catch (_) {}
+      };
+    };
+  </script>
+</body>
+</html>
